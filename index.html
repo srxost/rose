@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10030b">
+<title>Happy Birthday my princess</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:#10030b}
+body{min-height:100svh;overflow:hidden;color:#ffe7f1;
+ background:radial-gradient(ellipse at 50% 38%,#351020 0%,#1a0712 44%,#080309 100%);
+ font-family:Georgia,"Times New Roman",serif}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.content{position:absolute;left:0;right:0;bottom:max(7vh,34px);text-align:center;padding:0 16px;pointer-events:none}
+.kicker{margin:0 0 12px;color:#e9a1bd;font:10px Arial,sans-serif;letter-spacing:.3em;text-transform:uppercase}
+h1{margin:0;color:#ffe7f1;font-weight:400;font-size:clamp(30px,7vw,47px);line-height:1.12;
+ text-shadow:0 0 14px #ff4d91,0 0 32px #c51c61}
+.sub{margin:14px 0 0;color:#dba7bd;font:10px Arial,sans-serif;letter-spacing:.15em}
+@media(max-height:700px){.content{bottom:4vh}h1{font-size:clamp(27px,6vw,39px)}}
+@media(prefers-reduced-motion:reduce){canvas{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Animated rose made of glowing pink particles"></canvas>
+<section class="content">
+  <p class="kicker">A little wish, made just for you</p>
+  <h1>Happy Birthday<br>my princess ❤️</h1>
+  <p class="sub">WISHING YOU A DAY AS BEAUTIFUL AS YOU</p>
+</section>
+<script>
+(()=>{
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let W=0,H=0,D=1,particles=[],stars=[],petals=[];
+const TAU=Math.PI*2;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const glyphs="·:;*+x=abcdef0123456789";
+
+function roseMask(x,y,cx,cy,scale){
+  // Soft, overlapping rose petals built from a polar rose profile.
+  const X=(x-cx)/scale,Y=(y-cy)/scale;
+  const r=Math.hypot(X,Y),a=Math.atan2(Y,X);
+  if(r>166||r<0)return 0;
+  // Broad irregular outer petals, with overlapping rounded lobes.
+  const outer=104+25*Math.cos(7*a+.45)+9*Math.cos(3*a-1.0);
+  const mid=73+17*Math.cos(6*a-.55)+7*Math.cos(3*a+.8);
+  const inner=43+10*Math.cos(5*a+1.1);
+  let edge=outer;
+  if(r<outer*.76)edge=Math.max(mid,outer*.73);
+  if(r<mid*.78)edge=Math.max(inner,mid*.72);
+  // A gently curling spiral opening in the centre.
+  const spiralA=a+0.075*r;
+  const spiralR=9+2.6*(spiralA+Math.PI*2);
+  const spiralDist=Math.abs(r-spiralR);
+  let inside=r<edge;
+  if(r<48 && spiralDist<5.5) inside=true;
+  if(!inside)return 0;
+  // Petal valleys create the scalloped, layered silhouette.
+  const petalWave=.5+.5*Math.cos(7*a+.35+Math.max(0,r-55)*.012);
+  const edgeGlow=Math.max(0,1-Math.abs(r-edge)/18);
+  const folds=.5+.5*Math.cos(5*a-0.045*r);
+  const centerLight=Math.max(0,1-r/100);
+  return Math.min(1,.22+.24*petalWave+.22*folds+.28*edgeGlow+.12*centerLight);
+}
+function makeParticles(){
+  particles=[];
+  const cx=W*.5,cy=H*.355,scale=Math.min(W/430,H/720,1.18);
+  const radius=168*scale;
+  const step=2.45*scale;
+  for(let y=-radius;y<=radius;y+=step){
+    for(let x=-radius;x<=radius;x+=step){
+      const jx=x+rand(-step*.35,step*.35),jy=y+rand(-step*.35,step*.35);
+      const light=roseMask(cx+jx,cy+jy,cx,cy,scale);
+      if(light>0 && Math.random()<.83){
+        const r=Math.random();
+        particles.push({x:jx,y:jy,light,
+          size:r<.10?rand(1.7,2.4):rand(.65,1.35),
+          phase:rand(0,TAU),speed:rand(.45,1.5),
+          char:glyphs[Math.floor(rand(0,glyphs.length))],
+          useText:Math.random()<.48});
+      }
+    }
+  }
+  stars=Array.from({length:105},()=>({x:rand(0,W),y:rand(0,H),r:rand(.5,1.5),p:rand(0,TAU),v:rand(3,12)}));
+}
+function resize(){
+  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  ctx.setTransform(D,0,0,D,0,0);makeParticles();
+}
+function draw(ms){
+  const t=ms*.001;ctx.clearRect(0,0,W,H);
+  // drifting rose-coloured dust
+  for(const s of stars){
+    const y=(s.y-t*s.v%(H+10)+H+10)%(H+10);
+    ctx.fillStyle=`rgba(255,105,155,${.12+.2*(.5+.5*Math.sin(t*1.2+s.p))})`;
+    ctx.beginPath();ctx.arc(s.x,y,s.r,0,TAU);ctx.fill();
+  }
+  const cx=W*.5,cy=H*.355,scale=Math.min(W/430,H/720,1.18);
+  const pulse=1+.012*Math.sin(t*.8);
+  ctx.save();ctx.translate(cx,cy);ctx.scale(scale*pulse,scale*pulse);
+  // soft halo behind the bloom
+  const halo=ctx.createRadialGradient(0,0,8,0,0,190);
+  halo.addColorStop(0,'rgba(255,48,112,.25)');
+  halo.addColorStop(.55,'rgba(190,20,77,.12)');
+  halo.addColorStop(1,'rgba(100,0,40,0)');
+  ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,190,0,TAU);ctx.fill();
+
+  // Deep red petal shadows: layered curved forms, not a star or a stem.
+  for(let layer=0;layer<3;layer++){
+    const count=[7,6,5][layer],rad=[112,77,43][layer],w=[42,32,23][layer];
+    for(let i=0;i<count;i++){
+      const a=i*TAU/count+layer*.28;
+      const px=Math.cos(a)*rad*.30,py=Math.sin(a)*rad*.30;
+      ctx.save();ctx.translate(px,py);ctx.rotate(a+Math.PI/2);
+      ctx.beginPath();
+      ctx.moveTo(0,12);
+      ctx.bezierCurveTo(-w*1.35,-rad*.28,-w*.95,-rad*.92,0,-rad);
+      ctx.bezierCurveTo(w*.95,-rad*.92,w*1.35,-rad*.28,0,12);
+      const g=ctx.createLinearGradient(-w,0,w,-rad);
+      g.addColorStop(0,'rgba(105,5,43,.23)');
+      g.addColorStop(.48,layer===2?'rgba(255,92,151,.22)':'rgba(220,35,94,.18)');
+      g.addColorStop(1,'rgba(70,2,30,.25)');
+      ctx.fillStyle=g;ctx.fill();ctx.restore();
+    }
+  }
+  // The actual rose is a dense field of tiny symbols and pinprick lights.
+  ctx.globalCompositeOperation='screen';
+  for(let i=0;i<particles.length;i++){
+    const p=particles[i],tw=.62+.38*(.5+.5*Math.sin(t*p.speed+p.phase));
+    const a=Math.min(.94,(.23+p.light*.68)*tw);
+    const red=255,green=92+Math.round(p.light*66),blue=139+Math.round(p.light*65);
+    ctx.fillStyle=`rgba(${red},${green},${blue},${a})`;
+    if(p.useText){
+      ctx.font=`${Math.max(3.2,p.size*2.7)}px monospace`;
+      ctx.fillText(p.char,p.x,p.y);
+    }else{
+      ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,TAU);ctx.fill();
+    }
+  }
+  // Curled central petal spiral, drawn as a delicate glowing line.
+  ctx.save();ctx.strokeStyle='rgba(255,196,219,.52)';ctx.lineWidth=1.2;ctx.shadowColor='#ff4c94';ctx.shadowBlur=8;
+  ctx.beginPath();
+  for(let q=0;q<260;q++){
+    const a=q*.055,r=2+q*.105;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r*.82;
+    if(q===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.stroke();ctx.restore();
+  // Tiny highlights on petal rims
+  for(let i=0;i<26;i++){
+    const a=i*TAU/26+t*.025,r=133+5*Math.sin(i*2.1);
+    ctx.fillStyle=`rgba(255,180,210,${.28+.28*Math.sin(t*1.5+i)})`;
+    ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,1.1,0,TAU);ctx.fill();
+  }
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+addEventListener('resize',resize,{passive:true});resize();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
